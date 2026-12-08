@@ -654,7 +654,7 @@ function renderStation(s) {
   setClass("interior", "cooling", is_cooler);
   let climateText = "공조 꺼짐";
   if (s.regs.CLIMATE_MODE === 1) {
-    climateText = "공조 자동";
+    climateText = `공조 자동 (${s.regs.HEATER_ON_TEMP_x10 / 10}~${s.regs.COOLER_ON_TEMP_x10 / 10} ℃)`;
   }
   if (is_heater) {
     climateText += " · 난방 중";
@@ -666,7 +666,7 @@ function renderStation(s) {
   setClass("estop_btn", "on", inj.estop);
   INJECT_PULSES.forEach(k => setClass(k, "on", inj[k]));
   setClass("btn_maint", "maint-on", n.maint_active === 1);
-  setText("env_text", `내부 ${inj.temp_in.toFixed(1)} ℃ / ${inj.hum_in.toFixed(0)} %   접점 ${inj.contact_temp.toFixed(1)} ℃`);
+  setText("env_text", `내부 ${inj.temp_in.toFixed(1)} ℃ / ${inj.hum_in.toFixed(0)} %   접점 ${inj.contact_temp.toFixed(1)} ℃   음량 ${s.regs.SPEAKER_VOLUME}`);
   let maintText = "";
   if (n.maint_active === 1) {
     maintText = `정비 모드 (${n.maint_source})`;

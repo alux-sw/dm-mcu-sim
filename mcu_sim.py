@@ -19,6 +19,9 @@ kTickSec = 0.1
 kMoveSec = 2.0   # 커버+슬라이드 기구 전체 이동 시간
 kMotionTimeoutSec = 30.0
 kClimateModeBoot = 1   # 개발용: 켜질 때 공조 auto
+kSpeakerVolumeBoot = 100   # 최대값은 ICD [확인], 미정이라 100
+kCoolerOnBoot = 280   # ICD v1.3 기본 28.0 ℃
+kHeaterOnBoot = 0     # ICD v1.3 기본 0.0 ℃
 kHbTimeoutSec = 3.0
 kContactTempMaxC = 60.0
 kBtnHoldSec = 0.5
@@ -59,12 +62,16 @@ kLogLen = 100
 kValueMax = {
     icd.SET_CLIMATE_MODE: 1, icd.SET_LIGHT: 3, icd.SET_ALARM_OUT: 3,
     icd.SET_LED_PATTERN: 9, icd.SET_MAINT_MODE: 1,
+    icd.SET_SPEAKER_VOLUME: kSpeakerVolumeBoot,
 }
 kReadback = {
     icd.SET_CLIMATE_MODE: icd.CLIMATE_MODE,
     icd.SET_LIGHT: icd.LIGHT_STATE,
     icd.SET_ALARM_OUT: icd.ALARM_OUT_STATE,
     icd.SET_LED_PATTERN: icd.LED_PATTERN,
+    icd.SET_SPEAKER_VOLUME: icd.SPEAKER_VOLUME,
+    icd.SET_COOLER_ON_TEMP: icd.COOLER_ON_TEMP,
+    icd.SET_HEATER_ON_TEMP: icd.HEATER_ON_TEMP,
 }
 kButtons = ("btn_door", "btn_maint")
 # 화면에서 직접 바꿀 수 있는 MCU 내부 상태 (이름 → 형). 입력 레지스터는 이 값들로 계산된다
@@ -143,6 +150,10 @@ class Mcu:
         self.inputs = [0] * icd.INPUT_COUNT
         self.holding[icd.SET_CLIMATE_MODE] = kClimateModeBoot
         self.inputs[icd.CLIMATE_MODE] = kClimateModeBoot
+        boot = {icd.SET_SPEAKER_VOLUME: kSpeakerVolumeBoot, icd.SET_COOLER_ON_TEMP: kCoolerOnBoot, icd.SET_HEATER_ON_TEMP: kHeaterOnBoot}
+        for a, v in boot.items():
+            self.holding[a] = v
+            self.inputs[kReadback[a]] = v
         self.last_rx = 0.0
         self.last_cmd_seq = 0
         self.safe_hold = False
@@ -613,9 +624,11 @@ class Mcu:
             inp[icd.BUS48_A] = inp[icd.CHG_CURRENT]
         climate_out = 0
         is_auto = self.holding[icd.SET_CLIMATE_MODE] == 1
-        if is_auto and inj["temp_in"] < 15:
+        heater_on_c = self.signed_input(icd.HEATER_ON_TEMP) / 10
+        cooler_on_c = self.signed_input(icd.COOLER_ON_TEMP) / 10
+        if is_auto and inj["temp_in"] <= heater_on_c:
             climate_out = (1 << 0) | (1 << 2)
-        if is_auto and inj["temp_in"] > 35:
+        if is_auto and inj["temp_in"] >= cooler_on_c:
             climate_out = (1 << 1) | (1 << 2)
         inp[icd.CLIMATE_OUT] = climate_out
         inp[icd.MAINT_ACTIVE] = self.maint_active
