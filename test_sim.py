@@ -65,15 +65,13 @@ mcu.inject["temp_in"] = 25.0
 mcu.tick()
 assert mcu.inputs[icd.CLIMATE_OUT] == 0
 
-# 정비 모드: SM 쓰기(원격) / 버튼(토글)
+# 정비 모드: SM 쓰기(원격)만, 정비 버튼 없음
 mcu.handle(mb.req_write_single(icd.SET_MAINT_MODE, 1))
 mcu.tick()
 assert (mcu.inputs[icd.MAINT_ACTIVE], mcu.inputs[icd.MAINT_SOURCE]) == (1, 1)
-mcu.inject["btn_maint"] = True
-ticks(mcu, 1)
+mcu.handle(mb.req_write_single(icd.SET_MAINT_MODE, 0))
+mcu.tick()
 assert (mcu.inputs[icd.MAINT_ACTIVE], mcu.inputs[icd.MAINT_SOURCE]) == (0, 0)
-ticks(mcu, 6)
-assert not mcu.inject["btn_maint"]
 
 # 커버 열기 = 커버가 다 열린 뒤 슬라이드 전개까지 한 동작 (인자 없음)
 cmd(mcu, 1, icd.COVER_OPEN)

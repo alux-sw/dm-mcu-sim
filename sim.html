@@ -103,7 +103,6 @@
   .pbtn { fill: #555; stroke: #888; cursor: pointer; }
   .pbtn:hover { stroke: #fff; }
   .pbtn.on { fill: #ffb300; }
-  .pbtn.maint-on { fill: #ab47bc; filter: drop-shadow(0 0 6px #ce93d8); }
   #estop_btn { fill: #7f1d1d; stroke: #a33; cursor: pointer; }
   #estop_btn.on { fill: #ff1744; stroke: #fff; stroke-width: 3; }
   .station-views { display: flex; gap: 8px; }
@@ -208,8 +207,6 @@
       <text x="60" y="200" text-anchor="middle" font-size="10">현장 버튼 (클릭)</text>
       <circle id="btn_door" class="pbtn" cx="45" cy="222" r="9"/>
       <text x="60" y="226" font-size="10">도어</text>
-      <circle id="btn_maint" class="pbtn" cx="45" cy="250" r="9"/>
-      <text x="60" y="254" font-size="10">정비</text>
       <g id="cam2d_ext" class="cam2d">
         <title>외부 카메라 (클릭: 카메라 화면)</title>
         <rect class="cam-body" x="548" y="80" width="4" height="22"/>
@@ -268,7 +265,7 @@
 
       <div class="ig-title">현장 버튼 <span class="muted">(한 번 누름)</span></div>
       <div class="ig-wide">
-        <button data-key="btn_door">도어</button><button data-key="btn_maint">정비</button>
+        <button data-key="btn_door">도어</button>
       </div>
 
       <div class="ig-title">드론 배터리</div>
@@ -347,7 +344,7 @@ function renderLocks(s) {
 }
 
 const LED_NAMES = ["OFF", "대기", "모션 중", "개방 대기", "드론 비행 중", "SAFE-HOLD", "FAULT", "정비 모드", "충전 중", "업데이트 중"];
-const INJECT_PULSES = ["btn_door", "btn_maint"];
+const INJECT_PULSES = ["btn_door"];
 const SLIDE_TRAVEL = 330;
 const DOOR_SHARE = 0.4;   // 그림에서 기구 위치 pos 중 도어가 도는 앞부분 (나머지는 슬라이드)
 
@@ -665,7 +662,6 @@ function renderStation(s) {
   setText("climate_text", climateText);
   setClass("estop_btn", "on", inj.estop);
   INJECT_PULSES.forEach(k => setClass(k, "on", inj[k]));
-  setClass("btn_maint", "maint-on", n.maint_active === 1);
   setText("env_text", `내부 ${inj.temp_in.toFixed(1)} ℃ / ${inj.hum_in.toFixed(0)} %   접점 ${inj.contact_temp.toFixed(1)} ℃   음량 ${s.regs.SPEAKER_VOLUME}`);
   let maintText = "";
   if (n.maint_active === 1) {
@@ -1660,7 +1656,7 @@ function build(m) {
   estop.rotation.z = Math.PI / 2;
   label("E-STOP", "#ffc107", panelX, 0.955, panelZ, 0.22, root);
   const buttons = [{ mesh: estop, key: "estop", mat: estopMat }];
-  for (const [i, [key, text, color]] of [["btn_door", "도어", 0x2e7d32], ["btn_maint", "정비", 0x7b1fa2]].entries()) {
+  for (const [i, [key, text, color]] of [["btn_door", "도어", 0x2e7d32]].entries()) {
     const y = 0.64 - i * 0.095;
     const z = panelZ - 0.09;
     const btnMat = mat(color, 0.2, 0.35, { emissive: color, emissiveIntensity: 0 });
@@ -1939,8 +1935,7 @@ function apply(s, dt, t) {
   }
   for (const b of v.buttons.slice(1)) {
     b.mat.emissiveIntensity = 0;
-    const is_maint_lit = b.key === "btn_maint" && n.maint_active === 1;
-    if (inj[b.key] || is_maint_lit) {
+    if (inj[b.key]) {
       b.mat.emissiveIntensity = 3;
     }
   }
