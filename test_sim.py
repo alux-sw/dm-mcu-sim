@@ -152,7 +152,7 @@ cmd(mcu, 18, icd.CLEAR_FAULT)
 assert done(mcu) == (18, 0)
 
 # 현장 버튼: ACK/DONE 없이 모션, LOCAL_BTN 비트, SM 모션 명령은 BUSY
-mcu.inject["btn_door"] = True
+mcu.inject["btn_station_out"] = True
 ticks(mcu, 1)
 assert mcu.inputs[icd.LOCAL_BTN] == 0b01 and mcu.active is not None and mcu.active["seq"] == 0
 assert mcu.inputs[icd.ACTIVE_SEQ] == 0 and mcu.inputs[icd.MCU_STATUS] & (1 << 7)
@@ -165,11 +165,24 @@ assert mcu.inputs[icd.LOCAL_BTN] == 0
 # 현장 우선: SM 모션 중 버튼 → SM 명령은 DONE ABORTED, 버튼 동작으로 넘어감 (커버가 닫히기 시작한 뒤 = 열기 버튼)
 cmd(mcu, 190, icd.COVER_CLOSE)
 ticks(mcu, kTicksMotion // 2)
-mcu.inject["btn_door"] = True
+mcu.inject["btn_station_out"] = True
 ticks(mcu, 1)
 assert done(mcu) == (190, 2) and mcu.active is not None and mcu.active["seq"] == 0
 ticks(mcu, kTicksMotion)
 assert mcu.inputs[icd.COVER_STATE] == 2
+ticks(mcu, 6)
+
+# 스테이션 in 버튼 = 닫기 (열린 상태에서)
+mcu.inject["btn_station_in"] = True
+ticks(mcu, 1)
+assert mcu.active is not None and mcu.active["code"] == icd.COVER_CLOSE
+ticks(mcu, kTicksMotion)
+assert mcu.inputs[icd.COVER_STATE] == 0
+ticks(mcu, 6)
+mcu.inject["btn_station_out"] = True
+ticks(mcu, kTicksMotion)
+assert mcu.inputs[icd.COVER_STATE] == 2
+ticks(mcu, 6)
 
 # BMS 전원, 링크 끊김
 cmd(mcu, 20, icd.BMS_POWER_OFF)
@@ -226,7 +239,7 @@ cmd(mcu, 34, icd.COVER_CLOSE)
 ticks(mcu, kTicksMotion)
 cmd(mcu, 35, icd.COVER_OPEN)
 ticks(mcu, 3)
-mcu.inject["btn_door"] = True
+mcu.inject["btn_station_out"] = True
 ticks(mcu, 1)
 assert mcu.active is not None and mcu.active["seq"] == 35
 ticks(mcu, kTicksMotion)

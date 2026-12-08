@@ -73,7 +73,9 @@ kReadback = {
     icd.SET_COOLER_ON_TEMP: icd.COOLER_ON_TEMP,
     icd.SET_HEATER_ON_TEMP: icd.HEATER_ON_TEMP,
 }
-kButtons = ("btn_door",)
+kButtons = ("btn_station_out", "btn_station_in")
+# 현장 버튼 → 동작. 스테이션 out = 커버 열기+착륙판 전개, in = 수납+커버 닫기
+kButtonCodes = {"btn_station_out": icd.COVER_OPEN, "btn_station_in": icd.COVER_CLOSE}
 # 화면에서 직접 바꿀 수 있는 MCU 내부 상태 (이름 → 형). 입력 레지스터는 이 값들로 계산된다
 kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
              "chg_fault": int, "bms_pwr": int, "maint_active": int, "maint_source": int,
@@ -85,7 +87,7 @@ kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
 kInjectDefaults = {
     "estop": False, "ac_ok": True, "drone_detected": True, "bms_link": True,
     "overcurrent": False, "limit_conflict": False, "mute": False,
-    "btn_door": False,
+    "btn_station_out": False, "btn_station_in": False,
     "contact_temp": 25.0, "temp_in": 25.0, "hum_in": 45.0,
     "move_sec": kMoveSec, "motion_timeout_sec": kMotionTimeoutSec,
     "exc_code": 0, "exc_n": 0,          # 다음 n 회 응답을 예외로 (2 주소, 3 값, 4 장치오류)
@@ -432,9 +434,7 @@ class Mcu:
         self.note("FAULT latched %d" % code)
 
     def on_button(self, key):
-        code = icd.COVER_OPEN
-        if self.pos >= 1.0:
-            code = icd.COVER_CLOSE
+        code = kButtonCodes[key]
         is_remote_motion = self.active is not None and self.active["seq"] != 0
         if is_remote_motion:
             is_same = self.active["code"] == code
@@ -599,7 +599,7 @@ class Mcu:
         inp[icd.FW_VER_MAJ_MIN] = (kFwVersion[0] << 8) | kFwVersion[1]
         inp[icd.FW_VER_PATCH] = kFwVersion[2]
         local_btn = 0
-        if inj["btn_door"]:
+        if inj["btn_station_out"] or inj["btn_station_in"]:   # ICD LOCAL_BTN 에 in/out 비트가 따로 없어 bit0 하나로
             local_btn |= 1 << 0
         inp[icd.LOCAL_BTN] = local_btn
         self.fill_cover_slide(is_motion)
