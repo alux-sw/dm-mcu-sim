@@ -48,6 +48,23 @@ assert resp[1] == 0x86 and resp[2] == mb.EX_ILLEGAL_VALUE
 resp = mcu.handle(mb.req_write_single(icd.SET_LIGHT, 3))
 assert resp[1] == mb.FC_WRITE_SINGLE and mcu.inputs[icd.LIGHT_STATE] == 3
 
+# ICD v1.3 음량·공조 시작 온도: 기본값, 되읽기, 범위, 공조 출력 기준
+assert (mcu.inputs[icd.SPEAKER_VOLUME], mcu.inputs[icd.COOLER_ON_TEMP], mcu.inputs[icd.HEATER_ON_TEMP]) == (100, 280, 0)
+resp = mcu.handle(mb.req_write_single(icd.SET_SPEAKER_VOLUME, 101))
+assert resp[1] == 0x86 and resp[2] == mb.EX_ILLEGAL_VALUE
+mcu.handle(mb.req_write_single(icd.SET_SPEAKER_VOLUME, 30))
+mcu.handle(mb.req_write_single(icd.SET_HEATER_ON_TEMP, 0x10000 - 50))
+assert mcu.inputs[icd.SPEAKER_VOLUME] == 30 and mcu.signed_input(icd.HEATER_ON_TEMP) == -50
+mcu.handle(mb.req_write_single(icd.SET_COOLER_ON_TEMP, 200))
+mcu.inject["temp_in"] = 21.0
+mcu.tick()
+assert mcu.inputs[icd.CLIMATE_OUT] == (1 << 1) | (1 << 2)
+mcu.handle(mb.req_write_single(icd.SET_COOLER_ON_TEMP, 280))
+mcu.handle(mb.req_write_single(icd.SET_HEATER_ON_TEMP, 0))
+mcu.inject["temp_in"] = 25.0
+mcu.tick()
+assert mcu.inputs[icd.CLIMATE_OUT] == 0
+
 # 정비 모드: SM 쓰기(원격) / 버튼(토글)
 mcu.handle(mb.req_write_single(icd.SET_MAINT_MODE, 1))
 mcu.tick()
