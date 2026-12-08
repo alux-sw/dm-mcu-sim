@@ -73,7 +73,7 @@ kReadback = {
     icd.SET_COOLER_ON_TEMP: icd.COOLER_ON_TEMP,
     icd.SET_HEATER_ON_TEMP: icd.HEATER_ON_TEMP,
 }
-kButtons = ("btn_door", "btn_maint")
+kButtons = ("btn_door",)
 # 화면에서 직접 바꿀 수 있는 MCU 내부 상태 (이름 → 형). 입력 레지스터는 이 값들로 계산된다
 kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
              "chg_fault": int, "bms_pwr": int, "maint_active": int, "maint_source": int,
@@ -85,7 +85,7 @@ kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
 kInjectDefaults = {
     "estop": False, "ac_ok": True, "drone_detected": True, "bms_link": True,
     "overcurrent": False, "limit_conflict": False, "mute": False,
-    "btn_door": False, "btn_maint": False,
+    "btn_door": False,
     "contact_temp": 25.0, "temp_in": 25.0, "hum_in": 45.0,
     "move_sec": kMoveSec, "motion_timeout_sec": kMotionTimeoutSec,
     "exc_code": 0, "exc_n": 0,          # 다음 n 회 응답을 예외로 (2 주소, 3 값, 4 장치오류)
@@ -432,9 +432,6 @@ class Mcu:
         self.note("FAULT latched %d" % code)
 
     def on_button(self, key):
-        if key == "btn_maint":
-            self.set_maint(1 - self.maint_active, 2)
-            return
         code = icd.COVER_OPEN
         if self.pos >= 1.0:
             code = icd.COVER_CLOSE
