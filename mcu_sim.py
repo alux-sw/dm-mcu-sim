@@ -348,7 +348,7 @@ class Mcu:
             self.chg_limit_arg = a0
             self.chg_fault = 0
             self.chg_on = True
-            if not self.inject["drone_detected"]:
+            if not self.is_battery_ready():
                 self.chg_on = False
                 self.chg_fault = 3
                 self.done(seq, 3, 0)
@@ -599,7 +599,7 @@ class Mcu:
         status |= 1 << 4
         if inj["bms_link"]:
             status |= 1 << 5
-        if inj["drone_detected"]:
+        if self.is_battery_ready():
             status |= 1 << 6
         if is_motion:
             status |= 1 << 7
@@ -671,8 +671,6 @@ class Mcu:
         slide_limits = limits
         if is_door_only and not is_motion:
             limits |= 1 << 1
-        if self.inject["drone_detected"]:
-            slide_limits |= 1 << 2
         if self.inject["limit_conflict"]:
             limits = (1 << 0) | (1 << 1)
         inp[icd.COVER_LIMITS] = limits
@@ -703,6 +701,10 @@ class Mcu:
         inp[icd.CHG_CURRENT_LIMIT] = self.applied_chg_limit()
         inp[icd.CONTACT_TEMP] = u16(int(self.inject["contact_temp"] * 10))
         inp[icd.CHG_FAULT_CODE] = self.chg_fault
+
+    # 드론 감지 센서가 없어 실제 MCU 처럼 배터리가 응답할 때만 드론 감지로 본다
+    def is_battery_ready(self):
+        return self.inject["drone_detected"] and self.inject["bms_link"]
 
     def fill_bms(self):
         inp = self.inputs

@@ -104,10 +104,9 @@ mcu.inject["drone_detected"] = False
 cmd(mcu, 6, icd.CHARGE_ON)
 assert ack(mcu) == (6, 0, icd.OK) and done(mcu) == (6, 3) and mcu.inputs[icd.CHG_STATE] == 2
 
-# 드론 감지(하중 센서) 후 충전 ON → 충전 중 커버 열기(슬라이드 전개 포함)는 HI-3
+# 드론이 들어온 뒤 충전 ON → 충전 중 커버 열기(슬라이드 전개 포함)는 HI-3
 mcu.inject["drone_detected"] = True
 ticks(mcu, 1)
-assert mcu.inputs[icd.SLIDE_LIMITS] & 0b100
 cmd(mcu, 7, icd.CHARGE_ON, 300)
 assert done(mcu) == (7, 0) and mcu.inputs[icd.CHG_STATE] == 1 and mcu.inputs[icd.CHG_CURRENT_LIMIT] == 300
 cmd(mcu, 8, icd.COVER_OPEN)
@@ -295,13 +294,18 @@ cmd(mcu, 47, icd.DOOR_OPEN)
 assert ack(mcu) == (47, 1, icd.HI3)
 cmd(mcu, 48, icd.CHARGE_OFF)
 
-# 착륙판 감지(주입 drone_detected)가 하중 리미트·MCU_STATUS 비트로
+# 드론 감지 비트(MCU_STATUS bit6)는 드론이 있고 배터리가 응답할 때만. 하중 센서 비트는 미사용
 mcu.inject["drone_detected"] = False
 ticks(mcu, 1)
 assert not mcu.inputs[icd.SLIDE_LIMITS] & 0b100 and not mcu.inputs[icd.MCU_STATUS] & (1 << 6)
 mcu.inject["drone_detected"] = True
 ticks(mcu, 1)
-assert mcu.inputs[icd.SLIDE_LIMITS] & 0b100 and mcu.inputs[icd.MCU_STATUS] & (1 << 6)
+assert not mcu.inputs[icd.SLIDE_LIMITS] & 0b100 and mcu.inputs[icd.MCU_STATUS] & (1 << 6)
+mcu.inject["bms_link"] = False
+ticks(mcu, 1)
+assert not mcu.inputs[icd.MCU_STATUS] & (1 << 6)
+mcu.inject["bms_link"] = True
+ticks(mcu, 1)
 
 
 def bms32(m, addr_hi):

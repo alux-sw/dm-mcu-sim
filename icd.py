@@ -365,7 +365,7 @@ INPUT_DESC = {
     COVER_LIMITS: "bit0 닫힘 리미트, bit1 열림 리미트. 커버 개폐 완료 판정",
     COVER_CURRENT: "커버 액추에이터 전류 mA. 과전류·끼임 감지",
     SLIDE_STATE: "0 retracted, 1 extending, 2 extended, 3 retracting, 4 unknown",
-    SLIDE_LIMITS: "bit0 홈, bit1 전개, bit2 하중/근접 센서 [확인]. 수납 확인 근거(bit2)",
+    SLIDE_LIMITS: "bit0 홈, bit1 전개, bit2 [미사용] (하중/근접 센서 없음)",
     SLIDE_CURRENT: "슬라이드 모터 전류 mA. 과전류·스톨 감지",
     SLIDE_ENCODER: "슬라이드 진행률 (I16). 미장착 시 0x8000",
     CHG_STATE: "0 off, 1 on, 2 fault",
