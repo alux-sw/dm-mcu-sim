@@ -319,7 +319,7 @@ LED_PATTERN_NAMES = {
 }
 MCU_STATUS_BITS = ("estop", "safe_hold", "fault", "hb_timeout", "sd_ok", "bms_link", "drone_detected", "motion_active")
 HARD_BLOCK_BITS = ("HI-1", "HI-2", "HI-3", "HI-4", "HI-5", "HI-6")
-LOCAL_BTN_BITS = ("BTN-DOOR", "BTN-SLIDE")
+LOCAL_BTN_BITS = ("station_open", "station_close", "door_open", "door_close")
 COVER_LIMIT_BITS = ("closed", "open")
 SLIDE_LIMIT_BITS = ("home", "extended", "load_sensor")
 CLIMATE_OUT_BITS = ("heater", "cooler", "fan")
@@ -360,7 +360,7 @@ INPUT_DESC = {
     FAULT_CODE: "래치된 폴트 원인 (4.4)",
     FW_VER_MAJ_MIN: "(MAJOR<<8) | MINOR",
     FW_VER_PATCH: "펌웨어 패치 버전",
-    LOCAL_BTN: "현장 수동 조작 감지. bit0 BTN-DOOR 눌림, bit1 BTN-SLIDE 눌림",
+    LOCAL_BTN: "현장 수동 조작 감지. bit0 스테이션 열기, bit1 스테이션 닫기, bit2 도어 열기, bit3 도어 닫기. 뗀 뒤에도 1초 유지",
     COVER_STATE: "0 closed, 1 opening, 2 open, 3 closing, 4 unknown",
     COVER_LIMITS: "bit0 닫힘 리미트, bit1 열림 리미트. 커버 개폐 완료 판정",
     COVER_CURRENT: "커버 액추에이터 전류 mA. 과전류·끼임 감지",

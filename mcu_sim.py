@@ -24,7 +24,7 @@ kCoolerOnBoot = 280   # ICD v1.3 기본 28.0 ℃
 kHeaterOnBoot = 0     # ICD v1.3 기본 0.0 ℃
 kHbTimeoutSec = 3.0
 kContactTempMaxC = 60.0
-kBtnHoldSec = 0.5
+kBtnHoldSec = 1.0
 kMotionCurrentmA = 1200
 kChargerDefaultLimit10mA = 1000
 kChargerVoltage10mV = 5040
@@ -74,9 +74,10 @@ kReadback = {
     icd.SET_HEATER_ON_TEMP: icd.HEATER_ON_TEMP,
 }
 kDoorShare = 0.4   # 기구 위치 pos 중 도어가 도는 앞부분 (나머지는 슬라이드). 도어만 열림 = 이 위치
-kButtons = ("btn_station_out", "btn_station_in")
-# 현장 버튼 → 동작. 스테이션 out = 커버 열기+착륙판 전개, in = 수납+커버 닫기
-kButtonCodes = {"btn_station_out": icd.COVER_OPEN, "btn_station_in": icd.COVER_CLOSE}
+kButtons = ("btn_station_out", "btn_station_in", "btn_door_open", "btn_door_close")   # LOCAL_BTN bit0~3 순서
+# 현장 버튼 → 동작. 스테이션 out = 커버 열기+착륙판 전개, in = 수납+커버 닫기, 도어 = 커버만
+kButtonCodes = {"btn_station_out": icd.COVER_OPEN, "btn_station_in": icd.COVER_CLOSE,
+                "btn_door_open": icd.DOOR_OPEN, "btn_door_close": icd.DOOR_CLOSE}
 # 화면에서 직접 바꿀 수 있는 MCU 내부 상태 (이름 → 형). 입력 레지스터는 이 값들로 계산된다
 kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
              "chg_fault": int, "bms_pwr": int, "maint_active": int, "maint_source": int,
@@ -88,7 +89,7 @@ kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
 kInjectDefaults = {
     "estop": False, "ac_ok": True, "drone_detected": True, "bms_link": True,
     "overcurrent": False, "limit_conflict": False, "mute": False,
-    "btn_station_out": False, "btn_station_in": False,
+    "btn_station_out": False, "btn_station_in": False, "btn_door_open": False, "btn_door_close": False,
     "contact_temp": 25.0, "temp_in": 25.0, "hum_in": 45.0,
     "move_sec": kMoveSec, "motion_timeout_sec": kMotionTimeoutSec,
     "exc_code": 0, "exc_n": 0,          # 다음 n 회 응답을 예외로 (2 주소, 3 값, 4 장치오류)
@@ -609,8 +610,9 @@ class Mcu:
         inp[icd.FW_VER_MAJ_MIN] = (kFwVersion[0] << 8) | kFwVersion[1]
         inp[icd.FW_VER_PATCH] = kFwVersion[2]
         local_btn = 0
-        if inj["btn_station_out"] or inj["btn_station_in"]:   # ICD LOCAL_BTN 에 in/out 비트가 따로 없어 bit0 하나로
-            local_btn |= 1 << 0
+        for bit, key in enumerate(kButtons):
+            if inj[key]:
+                local_btn |= 1 << bit
         inp[icd.LOCAL_BTN] = local_btn
         self.fill_cover_slide(is_motion)
         self.fill_charger()

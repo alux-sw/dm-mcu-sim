@@ -141,6 +141,18 @@ assert ack(mcu) == (16, 0, icd.OK) and not mcu.safe_hold
 ticks(mcu, kTicksMotion)
 assert done(mcu) == (16, 0) and mcu.inputs[icd.COVER_STATE] == 0
 
+# 도어 버튼: 닫힘 ↔ 도어만 열림, LOCAL_BTN bit2·bit3
+mcu.inject["btn_door_open"] = True
+ticks(mcu, 1)
+assert mcu.inputs[icd.LOCAL_BTN] == 0b0100 and mcu.active is not None and mcu.active["seq"] == 0
+ticks(mcu, kTicksMotion + 1)
+assert mcu.pos == mcu_sim.kDoorShare and mcu.inputs[icd.LOCAL_BTN] == 0
+mcu.inject["btn_door_close"] = True
+ticks(mcu, 1)
+assert mcu.inputs[icd.LOCAL_BTN] == 0b1000
+ticks(mcu, kTicksMotion + 1)
+assert mcu.pos == 0.0 and mcu.inputs[icd.COVER_STATE] == 0
+
 # 모션 제한 시간 초과 → DONE TIMEOUT + FAULT MOTION_TIMEOUT
 mcu.inject["motion_timeout_sec"] = 1.0
 cmd(mcu, 17, icd.COVER_OPEN)
