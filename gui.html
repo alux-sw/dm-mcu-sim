@@ -492,7 +492,7 @@ function renderMaster(s) {
   rows("mcu_tbl", [
     ["FAULT_CODE", d.fault, "FAULT_CODE", reasonTip(d.fault)],
     ["FW", d.fw, ["FW_VER_MAJ_MIN", "FW_VER_PATCH"]],
-    ["LOCAL_BTN", chips(d.local_btn, ["BTN-DOOR", "BTN-SLIDE"]), "LOCAL_BTN"],
+    ["LOCAL_BTN", chips(d.local_btn, ["station_open", "station_close", "door_open", "door_close"]), "LOCAL_BTN"],
     ["정비 모드", `${r.MAINT_ACTIVE} / ${d.maint_source}`, ["MAINT_ACTIVE", "MAINT_SOURCE"]],
   ]);
   let ackText = "접수";

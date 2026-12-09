@@ -24,7 +24,7 @@ kCoolerOnBoot = 280   # ICD v1.3 기본 28.0 ℃
 kHeaterOnBoot = 0     # ICD v1.3 기본 0.0 ℃
 kHbTimeoutSec = 3.0
 kContactTempMaxC = 60.0
-kBtnHoldSec = 0.5
+kBtnHoldSec = 1.0
 kMotionCurrentmA = 1200
 kChargerDefaultLimit10mA = 1000
 kChargerVoltage10mV = 5040
@@ -74,9 +74,10 @@ kReadback = {
     icd.SET_HEATER_ON_TEMP: icd.HEATER_ON_TEMP,
 }
 kDoorShare = 0.4   # 기구 위치 pos 중 도어가 도는 앞부분 (나머지는 슬라이드). 도어만 열림 = 이 위치
-kButtons = ("btn_station_out", "btn_station_in")
-# 현장 버튼 → 동작. 스테이션 out = 커버 열기+착륙판 전개, in = 수납+커버 닫기
-kButtonCodes = {"btn_station_out": icd.COVER_OPEN, "btn_station_in": icd.COVER_CLOSE}
+kButtons = ("btn_station_out", "btn_station_in", "btn_door_open", "btn_door_close")   # LOCAL_BTN bit0~3 순서
+# 현장 버튼 → 동작. 스테이션 out = 커버 열기+착륙판 전개, in = 수납+커버 닫기, 도어 = 커버만
+kButtonCodes = {"btn_station_out": icd.COVER_OPEN, "btn_station_in": icd.COVER_CLOSE,
+                "btn_door_open": icd.DOOR_OPEN, "btn_door_close": icd.DOOR_CLOSE}
 # 화면에서 직접 바꿀 수 있는 MCU 내부 상태 (이름 → 형). 입력 레지스터는 이 값들로 계산된다
 kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
              "chg_fault": int, "bms_pwr": int, "maint_active": int, "maint_source": int,
@@ -88,7 +89,7 @@ kSettable = {"fault_code": int, "safe_hold": bool, "pos": float, "chg_on": bool,
 kInjectDefaults = {
     "estop": False, "ac_ok": True, "drone_detected": True, "bms_link": True,
     "overcurrent": False, "limit_conflict": False, "mute": False,
-    "btn_station_out": False, "btn_station_in": False,
+    "btn_station_out": False, "btn_station_in": False, "btn_door_open": False, "btn_door_close": False,
     "contact_temp": 25.0, "temp_in": 25.0, "hum_in": 45.0,
     "move_sec": kMoveSec, "motion_timeout_sec": kMotionTimeoutSec,
     "exc_code": 0, "exc_n": 0,          # 다음 n 회 응답을 예외로 (2 주소, 3 값, 4 장치오류)
@@ -348,7 +349,7 @@ class Mcu:
             self.chg_limit_arg = a0
             self.chg_fault = 0
             self.chg_on = True
-            if not self.inject["drone_detected"]:
+            if not self.is_battery_ready():
                 self.chg_on = False
                 self.chg_fault = 3
                 self.done(seq, 3, 0)
@@ -386,6 +387,10 @@ class Mcu:
             return
 
     def start_motion(self, seq, code):
+        is_opening = code in (icd.COVER_OPEN, icd.DOOR_OPEN)
+        if is_opening and self.chg_on:   # ICD v1.3: 충전 중이면 충전을 끄고 연다 (명령·현장 버튼 모두)
+            self.chg_on = False
+            self.note("charge off before opening")
         self.active = {"seq": seq, "code": code, "t0": self.now,
                        "deadline": self.now + self.inject["motion_timeout_sec"]}
         if seq != 0:
@@ -599,7 +604,7 @@ class Mcu:
         status |= 1 << 4
         if inj["bms_link"]:
             status |= 1 << 5
-        if inj["drone_detected"]:
+        if self.is_battery_ready():
             status |= 1 << 6
         if is_motion:
             status |= 1 << 7
@@ -609,8 +614,9 @@ class Mcu:
         inp[icd.FW_VER_MAJ_MIN] = (kFwVersion[0] << 8) | kFwVersion[1]
         inp[icd.FW_VER_PATCH] = kFwVersion[2]
         local_btn = 0
-        if inj["btn_station_out"] or inj["btn_station_in"]:   # ICD LOCAL_BTN 에 in/out 비트가 따로 없어 bit0 하나로
-            local_btn |= 1 << 0
+        for bit, key in enumerate(kButtons):
+            if inj[key]:
+                local_btn |= 1 << bit
         inp[icd.LOCAL_BTN] = local_btn
         self.fill_cover_slide(is_motion)
         self.fill_charger()
@@ -671,8 +677,6 @@ class Mcu:
         slide_limits = limits
         if is_door_only and not is_motion:
             limits |= 1 << 1
-        if self.inject["drone_detected"]:
-            slide_limits |= 1 << 2
         if self.inject["limit_conflict"]:
             limits = (1 << 0) | (1 << 1)
         inp[icd.COVER_LIMITS] = limits
@@ -703,6 +707,10 @@ class Mcu:
         inp[icd.CHG_CURRENT_LIMIT] = self.applied_chg_limit()
         inp[icd.CONTACT_TEMP] = u16(int(self.inject["contact_temp"] * 10))
         inp[icd.CHG_FAULT_CODE] = self.chg_fault
+
+    # 드론 감지 센서가 없어 실제 MCU 처럼 배터리가 응답할 때만 드론 감지로 본다
+    def is_battery_ready(self):
+        return self.inject["drone_detected"] and self.inject["bms_link"]
 
     def fill_bms(self):
         inp = self.inputs

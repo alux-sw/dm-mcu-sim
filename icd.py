@@ -258,9 +258,9 @@ MOTION_CMDS = (COVER_OPEN, COVER_CLOSE, DOOR_OPEN, DOOR_CLOSE)
 DOOR_CMDS = (DOOR_OPEN, DOOR_CLOSE)
 BMS_CMDS = (BMS_POWER_ON, BMS_POWER_OFF)
 CMD_HI_REJECT = {
-    COVER_OPEN: (3, 4, 6),
+    COVER_OPEN: (4, 6),
     COVER_CLOSE: (4, 6),
-    DOOR_OPEN: (3, 4, 6),
+    DOOR_OPEN: (4, 6),
     DOOR_CLOSE: (4, 6),
     CHARGE_ON: (5, 6),
 }
@@ -319,7 +319,7 @@ LED_PATTERN_NAMES = {
 }
 MCU_STATUS_BITS = ("estop", "safe_hold", "fault", "hb_timeout", "sd_ok", "bms_link", "drone_detected", "motion_active")
 HARD_BLOCK_BITS = ("HI-1", "HI-2", "HI-3", "HI-4", "HI-5", "HI-6")
-LOCAL_BTN_BITS = ("BTN-DOOR", "BTN-SLIDE")
+LOCAL_BTN_BITS = ("station_open", "station_close", "door_open", "door_close")
 COVER_LIMIT_BITS = ("closed", "open")
 SLIDE_LIMIT_BITS = ("home", "extended", "load_sensor")
 CLIMATE_OUT_BITS = ("heater", "cooler", "fan")
@@ -360,12 +360,12 @@ INPUT_DESC = {
     FAULT_CODE: "래치된 폴트 원인 (4.4)",
     FW_VER_MAJ_MIN: "(MAJOR<<8) | MINOR",
     FW_VER_PATCH: "펌웨어 패치 버전",
-    LOCAL_BTN: "현장 수동 조작 감지. bit0 BTN-DOOR 눌림, bit1 BTN-SLIDE 눌림",
+    LOCAL_BTN: "현장 수동 조작 감지. bit0 스테이션 열기, bit1 스테이션 닫기, bit2 도어 열기, bit3 도어 닫기. 뗀 뒤에도 1초 유지",
     COVER_STATE: "0 closed, 1 opening, 2 open, 3 closing, 4 unknown",
     COVER_LIMITS: "bit0 닫힘 리미트, bit1 열림 리미트. 커버 개폐 완료 판정",
     COVER_CURRENT: "커버 액추에이터 전류 mA. 과전류·끼임 감지",
     SLIDE_STATE: "0 retracted, 1 extending, 2 extended, 3 retracting, 4 unknown",
-    SLIDE_LIMITS: "bit0 홈, bit1 전개, bit2 하중/근접 센서 [확인]. 수납 확인 근거(bit2)",
+    SLIDE_LIMITS: "bit0 홈, bit1 전개, bit2 [미사용] (하중/근접 센서 없음)",
     SLIDE_CURRENT: "슬라이드 모터 전류 mA. 과전류·스톨 감지",
     SLIDE_ENCODER: "슬라이드 진행률 (I16). 미장착 시 0x8000",
     CHG_STATE: "0 off, 1 on, 2 fault",
@@ -443,9 +443,9 @@ INPUT_DESC = {
 }
 
 CMD_DESC = {
-    COVER_OPEN: "커버 열고 슬라이드 전개 (모터 하나, 출동·착륙 준비). 완료: 열림·전개 리미트 검출. 거부: HI-3, HI-4, HI-6",
+    COVER_OPEN: "커버 열고 슬라이드 전개 (모터 하나, 출동·착륙 준비). 완료: 열림·전개 리미트 검출. 충전 중이면 충전을 끄고 연다. 거부: HI-4, HI-6",
     COVER_CLOSE: "슬라이드 수납하고 커버 닫기 (모터 하나). 완료: 홈·닫힘 리미트 검출. 거부: HI-4, HI-6",
-    DOOR_OPEN: "커버(도어)만 열기, 착륙판은 움직이지 않음. 완료: 도어 열림 위치 도달 (COVER_STATE 2, COVER_LIMITS bit1, SLIDE_STATE 4, SLIDE_LIMITS 0). 거부: HI-3, HI-4, HI-6",
+    DOOR_OPEN: "커버(도어)만 열기, 착륙판은 움직이지 않음. 완료: 도어 열림 위치 도달 (COVER_STATE 2, COVER_LIMITS bit1, SLIDE_STATE 4, SLIDE_LIMITS 0). 충전 중이면 충전을 끄고 연다. 거부: HI-4, HI-6",
     DOOR_CLOSE: "커버(도어)만 닫기. 완료: 닫힘 리미트 검출. 거부: HI-4, HI-6, 닫힘·도어만 열림 위치가 아님 [확인]",
     CHARGE_ON: "충전 시작. ARG0 전류 상한 10mA (0 = 0x0024 값). 완료: SSR ON + 통전 확인. 거부: HI-5, HI-6, CONTACT_OVERTEMP, NO_AC",
     CHARGE_OFF: "충전 중단. 완료: SSR OFF 확인. 거부 없음",
@@ -460,7 +460,7 @@ REASON_DESC = {
     OK: "정상",
     HI1: "커버 폐쇄 금지: 슬라이드 홈 리미트 미검출",
     HI2: "슬라이드 전개 금지: 커버 열림 리미트 미검출",
-    HI3: "슬라이드 전개 금지: 충전 통전 중",
+    HI3: "충전 통전 중 (HARD_BLOCK 표시만, 명령 거부에는 쓰지 않음)",
     HI4: "모션 금지 (FAULT): 구동부 과전류 / 스톨",
     HI5: "충전 ON 금지: 슬라이드 홈 리미트 미검출",
     HI6: "모션 금지 (FAULT): E-Stop 활성",
