@@ -73,6 +73,7 @@ kReadback = {
     icd.SET_COOLER_ON_TEMP: icd.COOLER_ON_TEMP,
     icd.SET_HEATER_ON_TEMP: icd.HEATER_ON_TEMP,
 }
+kDoorShare = 0.4   # 기구 위치 pos 중 도어가 도는 앞부분 (나머지는 슬라이드). 도어만 열림 = 이 위치
 kButtons = ("btn_station_out", "btn_station_in")
 # 현장 버튼 → 동작. 스테이션 out = 커버 열기+착륙판 전개, in = 수납+커버 닫기
 kButtonCodes = {"btn_station_out": icd.COVER_OPEN, "btn_station_in": icd.COVER_CLOSE}
@@ -297,6 +298,10 @@ class Mcu:
         hi_no = self.hard_block_reason(code)
         if hi_no != icd.OK:
             return hi_no
+        if code == icd.DOOR_CLOSE:
+            is_door_pos = self.pos <= 0.0 or self.pos == kDoorShare   # 닫힘 또는 도어만 열림 위치에서만
+            if not is_door_pos:
+                return icd.LIMIT_CONFLICT
         if code == icd.CHARGE_ON:
             if self.inject["contact_temp"] > kContactTempMaxC:
                 return icd.CONTACT_OVERTEMP
@@ -525,13 +530,18 @@ class Mcu:
         if a is None:
             return
         target = 0.0
-        if a["code"] == icd.COVER_OPEN:
-            target = 1.0
+        span = 1.0
+        if a["code"] in icd.DOOR_CMDS:
+            span = kDoorShare
+        if a["code"] in (icd.COVER_OPEN, icd.DOOR_OPEN):
+            target = span
+        if a["code"] == icd.DOOR_OPEN and self.pos > kDoorShare:   # 도어는 이미 열림, 슬라이드는 그대로
+            target = self.pos
         self.pos = approach(self.pos, target, kTickSec / max(self.inject["move_sec"], kTickSec))
         pos = self.pos
         is_local = a["seq"] == 0
         if not is_local:
-            self.inputs[icd.PROGRESS_PCT] = int(abs(pos - (1.0 - target)) * 100)
+            self.inputs[icd.PROGRESS_PCT] = int(min(abs(pos - (span - target)) / span, 1.0) * 100)
         if pos == target:
             self.finish_motion(0)
             return
@@ -633,27 +643,34 @@ class Mcu:
         self.fill_bms()
 
     def fill_cover_slide(self, is_motion):
-        """엔코더 하나: 커버+슬라이드 기구 전체 위치만 안다. 다 닫힘(슬라이드 수납까지)·다 열림(슬라이드 전개까지)·여는 중·닫는 중. SLIDE_* 는 같은 값"""
+        """엔코더 하나: 커버+슬라이드 기구 전체 위치만 안다. 도어는 pos 0~kDoorShare, 슬라이드는 그 뒤. 도어만 열림(pos = kDoorShare)이면 커버 open·슬라이드 unknown(리미트 없음)"""
         inp = self.inputs
         is_closed = self.pos <= 0.0
         is_open = self.pos >= 1.0
+        is_door_only = self.pos == kDoorShare
+        is_door_motion = is_motion and self.active["code"] in icd.DOOR_CMDS
         state = 4
-        if is_motion and self.active["code"] == icd.COVER_OPEN:
+        if is_motion and self.active["code"] in (icd.COVER_OPEN, icd.DOOR_OPEN):
             state = 1
         elif is_motion:
             state = 3
         elif is_closed:
             state = 0
-        elif is_open:
+        elif is_open or is_door_only:
             state = 2
+        slide_state = state
+        if is_door_motion or (is_door_only and not is_motion):
+            slide_state = 4
         inp[icd.COVER_STATE] = state
-        inp[icd.SLIDE_STATE] = state
+        inp[icd.SLIDE_STATE] = slide_state
         limits = 0
         if is_closed:
             limits |= 1 << 0
         if is_open:
             limits |= 1 << 1
         slide_limits = limits
+        if is_door_only and not is_motion:
+            limits |= 1 << 1
         if self.inject["drone_detected"]:
             slide_limits |= 1 << 2
         if self.inject["limit_conflict"]:

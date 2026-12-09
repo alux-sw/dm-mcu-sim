@@ -686,7 +686,7 @@ function renderStation(s) {
   }
   setText("banner", banner);
   byId("banner").setAttribute("fill", bannerColor);
-  let status = `도어·슬라이드 ${n.cover_state} · LED ${LED_NAMES[n.led_pattern]}`;
+  let status = `도어 ${n.cover_state} · 슬라이드 ${n.slide_state} · LED ${LED_NAMES[n.led_pattern]}`;
   if (n.active !== null) {
     status += ` · ${n.active.name}`;
     if (n.active.local) {
@@ -845,7 +845,7 @@ byId("force_list").addEventListener("click", e => {
 // 이륙·착륙: 드론이 떠나면 착륙판 감지와 포고핀 BMS 링크가 같이 끊기고, 내려앉으면 같이 붙는다
 // 커버가 다 열려 있으면 날아오르며 사라지고 / 위에서 내려와 앉는다. 닫혀 있으면 손으로 빼고 넣은 것처럼 바로
 function isCoverOpen() {
-  return simState !== null && simState.internal.cover_state === "open";
+  return simState !== null && simState.internal.slide_state === "extended";
 }
 
 byId("drone_takeoff").addEventListener("click", () => {

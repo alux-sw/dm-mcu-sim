@@ -91,7 +91,7 @@ assert ack(mcu) == (1, 0, icd.OK) and mcu.active is None
 # 슬라이드 나와 있으면 충전은 HI-5, 슬라이드 명령 코드는 없음
 cmd(mcu, 2, icd.CHARGE_ON)
 assert ack(mcu) == (2, 1, icd.HI5)
-cmd(mcu, 3, 0x0003)
+cmd(mcu, 3, 0x000A)
 assert ack(mcu) == (3, 1, icd.UNKNOWN_CMD)
 
 # 커버 닫기 = 슬라이드가 다 들어온 뒤 커버 닫기까지 한 동작 → 드론 없이 충전 ON 은 통전 없음(HW_ERROR)
@@ -244,6 +244,56 @@ ticks(mcu, 1)
 assert mcu.active is not None and mcu.active["seq"] == 35
 ticks(mcu, kTicksMotion)
 assert done(mcu) == (35, 0) and mcu.inputs[icd.COVER_STATE] == 2
+
+# 도어만 열기: 커버 open, 슬라이드는 unknown·리미트 없음(닫힘·수납으로 안 보임) → 이어서 COVER_OPEN 은 착륙판 전개, 전개 중 DOOR_CLOSE 는 거부
+cmd(mcu, 36, icd.COVER_CLOSE)
+ticks(mcu, kTicksMotion)
+assert done(mcu) == (36, 0)
+cmd(mcu, 37, icd.DOOR_OPEN)
+assert ack(mcu) == (37, 0, icd.OK) and mcu.inputs[icd.COVER_STATE] == 1 and mcu.inputs[icd.SLIDE_STATE] == 4
+ticks(mcu, kTicksMotion)
+assert done(mcu) == (37, 0) and mcu.pos == mcu_sim.kDoorShare
+assert mcu.inputs[icd.COVER_STATE] == 2 and mcu.inputs[icd.COVER_LIMITS] == 0b10
+assert mcu.inputs[icd.SLIDE_STATE] == 4 and mcu.inputs[icd.SLIDE_LIMITS] & 0b011 == 0
+assert mcu.inputs[icd.HARD_BLOCK] & 0b10011 == 0b10011
+cmd(mcu, 370, icd.CHARGE_ON)
+assert ack(mcu) == (370, 1, icd.HI5)
+cmd(mcu, 38, icd.COVER_OPEN)
+ticks(mcu, kTicksMotion)
+assert done(mcu) == (38, 0) and mcu.inputs[icd.SLIDE_STATE] == 2
+cmd(mcu, 39, icd.DOOR_CLOSE)
+assert ack(mcu) == (39, 1, icd.LIMIT_CONFLICT) and mcu.active is None
+cmd(mcu, 40, icd.DOOR_OPEN)
+ticks(mcu, 1)
+assert done(mcu) == (40, 0) and mcu.pos == 1.0
+
+# 도어만 닫기, 도어만 열린 상태에서 COVER_CLOSE 도 닫음, 충전 중 DOOR_OPEN 은 HI-3
+cmd(mcu, 41, icd.COVER_CLOSE)
+ticks(mcu, kTicksMotion)
+cmd(mcu, 42, icd.DOOR_OPEN)
+ticks(mcu, kTicksMotion)
+cmd(mcu, 43, icd.DOOR_CLOSE)
+assert ack(mcu) == (43, 0, icd.OK) and mcu.inputs[icd.COVER_STATE] == 3 and mcu.inputs[icd.SLIDE_STATE] == 4
+ticks(mcu, kTicksMotion)
+assert done(mcu) == (43, 0) and mcu.inputs[icd.COVER_STATE] == 0 and mcu.inputs[icd.COVER_LIMITS] == 0b01
+assert mcu.inputs[icd.SLIDE_STATE] == 0 and mcu.inputs[icd.SLIDE_LIMITS] & 0b011 == 0b01
+cmd(mcu, 430, icd.DOOR_OPEN)
+ticks(mcu, 3)
+cmd(mcu, 431, icd.MOTION_STOP)
+cmd(mcu, 432, icd.DOOR_CLOSE)
+assert ack(mcu) == (432, 1, icd.LIMIT_CONFLICT)
+cmd(mcu, 433, icd.COVER_CLOSE)
+ticks(mcu, kTicksMotion)
+assert done(mcu) == (433, 0)
+cmd(mcu, 44, icd.DOOR_OPEN)
+ticks(mcu, kTicksMotion)
+cmd(mcu, 45, icd.COVER_CLOSE)
+ticks(mcu, kTicksMotion)
+assert done(mcu) == (45, 0) and mcu.inputs[icd.COVER_STATE] == 0
+cmd(mcu, 46, icd.CHARGE_ON)
+cmd(mcu, 47, icd.DOOR_OPEN)
+assert ack(mcu) == (47, 1, icd.HI3)
+cmd(mcu, 48, icd.CHARGE_OFF)
 
 # 착륙판 감지(주입 drone_detected)가 하중 리미트·MCU_STATUS 비트로
 mcu.inject["drone_detected"] = False
