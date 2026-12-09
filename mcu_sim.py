@@ -387,6 +387,10 @@ class Mcu:
             return
 
     def start_motion(self, seq, code):
+        is_opening = code in (icd.COVER_OPEN, icd.DOOR_OPEN)
+        if is_opening and self.chg_on:   # ICD v1.3: 충전 중이면 충전을 끄고 연다 (명령·현장 버튼 모두)
+            self.chg_on = False
+            self.note("charge off before opening")
         self.active = {"seq": seq, "code": code, "t0": self.now,
                        "deadline": self.now + self.inject["motion_timeout_sec"]}
         if seq != 0:
